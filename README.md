@@ -55,7 +55,7 @@ For `100 → 180 → 220`, supplements are 80 and 40. Price decreases, deadline 
 
 ## Evidence
 
-Local run on 2026-11-18: **95 tests passed**: 73 local EVM tests (including 10 ERC-8427, 8 ERC-8412 and 6 repeated-update/fee cases), 1 cross-library fixed-vector test and 21 original JavaScript model tests. The full local EVM demo also passed, and regenerating the signed vector produced no changes. Local run on 2026-11-28: **111 tests passed**, the 95 above plus 16 ERC-8505 work-record cases; the added hooks are empty in the base contract and its measured gas is unchanged.
+Local run on 2026-11-18: **95 tests passed**: 73 local EVM tests (including 10 ERC-8427, 8 ERC-8412 and 6 repeated-update/fee cases), 1 cross-library fixed-vector test and 21 original JavaScript model tests. The full local EVM demo also passed, and regenerating the signed vector produced no changes. Local run on 2026-11-28: **111 tests passed**, the 95 above plus 16 ERC-8505 work-record cases; the added hooks are empty in the base contract and its measured gas is unchanged. Local run on 2026-11-30: **112 tests passed**, after a sixth must-fail work-record case.
 
 The [repeated-update and fee experiment](BURSTS-AND-FEES.md) covers 32 consecutive revisions, eight competing candidates in one block, repeated failed top-ups, and execution delayed by a higher base fee. It measures receipt gas for all four amendment transactions and distinguishes original escrow from the supplement collected only at application. These bounded local cases are not a public-network throughput or inclusion guarantee.
 
@@ -67,7 +67,7 @@ The [ERC-8427 integration experiment](ERC8427.md) adds 10 local EVM cases agains
 
 The [ERC-8412 experiment](ERC8412.md) tests mutually authorized criteria supersession, atomic rollback on funding failure, final-verdict restrictions and an explicit no-carry-forward evidence policy. It uses the real pinned registry, not a full off-chain verifier.
 
-The [ERC-8505 experiment](ERC8505.md) reads amended orders as evaluated work records. It adds 16 cases over the pinned, unmodified ERC-8505 reference reader: an optional `supplemented` step for price and terms changes, six task vectors and five cases a reader must fail. The step is a proposal under discussion in the ERC-8505 thread, not part of that draft.
+The [ERC-8505 experiment](ERC8505.md) reads amended orders as evaluated work records. It adds 17 cases over the pinned, unmodified ERC-8505 reference reader: an optional `supplemented` step for price and terms changes, six task vectors and six cases a reader must fail. The step is a proposal under discussion in the ERC-8505 thread, not part of that draft.
 
 A [second implementation](second-implementation/README.md) written only from the published specification and vector has 176 Foundry tests. One spec-level client drives it and this implementation through 22 scenarios, including the published vector's signatures on a live local chain; [the two agree](second-implementation/INTEROP.md) on every observation except the bytes of `result` when an application fails. Both were commissioned by the specification's author and the second was written by an AI coding agent, so this is a reproducible starting point for an outside implementation rather than a substitute for one.
 

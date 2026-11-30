@@ -123,12 +123,23 @@ test('every expected reading in the vectors is what the reader returns', () => {
 });
 
 test('a reader fails every tampered case', () => {
-  assert.equal(vectors.mustFail.length, 5);
+  assert.equal(vectors.mustFail.length, 6);
   for (const c of vectors.mustFail) {
     const p = patched(c.patch);
     const r = checkTask(source, p.logs, p.receipts, c.task);
     assert.ok(r.errors.some(e => e.includes(c.error)), `${c.name}: ${JSON.stringify(r.errors)}`);
   }
+});
+
+test('a supplement paid from the worker instead of the client is not backed', () => {
+  const c = vectors.mustFail.find(x => x.name === 'supplement-paid-by-worker');
+  const p = patched(c.patch);
+  const transfer = p.receipts[c.patch[0].transactionHash].logs.find(l => l.logIndex === c.patch[0].logIndex);
+  assert.equal(BigInt(transfer.topics[1]), BigInt(vectors.parties.worker));
+  const r = checkTask(source, p.logs, p.receipts, c.task);
+  assert.deepEqual(r.errors, ['no Transfer of 80 backs the supplemented step in ' + c.patch[0].transactionHash]);
+  // The steps alone still read as 180 paid and accepted: only the receipt shows who paid the top-up.
+  assert.equal(r.outcome, 'accepted');
 });
 
 test('a missing receipt is an error, not a pass', () => {
