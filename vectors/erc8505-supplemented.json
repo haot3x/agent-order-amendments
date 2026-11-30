@@ -567,6 +567,26 @@
         }
       ],
       "error": "the terminal step settles 179 of 180 funded"
+    },
+    {
+      "name": "supplement-paid-by-worker",
+      "task": "19367496906148253347614045487900904518361558493246608031213436165748982967079",
+      "why": "the supplement's Transfer comes from the worker's wallet instead of the funded step's client",
+      "patch": [
+        {
+          "op": "setLog",
+          "transactionHash": "0x18eee8879616d11975a1ebf4cd8f2dbb53d9069dcffc7243d6dacd5dcc6f8d87",
+          "logIndex": 0,
+          "set": {
+            "topics": [
+              "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+              "0x00000000000000000000000070997970c51812dc3a010c7d01b50e0d17dc79c8",
+              "0x000000000000000000000000e7f1725e7734ce288f8367e1bb143e90bb3f0512"
+            ]
+          }
+        }
+      ],
+      "error": "no Transfer of 80 backs the supplemented step"
     }
   ],
   "logs": [

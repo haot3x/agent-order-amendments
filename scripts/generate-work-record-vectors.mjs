@@ -60,6 +60,11 @@ export async function buildVectors() {
       why: 'the payment is one unit short of the funded amount plus the supplement',
       patch: [{ op: 'setLog', ...key(paid), set: { data: '0x' + word(179) + paidLog.data.slice(66) } }],
       error: 'the terminal step settles 179 of 180 funded' },
+    { name: 'supplement-paid-by-worker', task: increase.task,
+      why: "the supplement's Transfer comes from the worker's wallet instead of the funded step's client",
+      patch: [{ op: 'setLog', transactionHash: supplement.tx, logIndex: transfer.logIndex,
+        set: { topics: [transfer.topics[0], '0x' + word(run.parties.worker), transfer.topics[2]] } }],
+      error: 'no Transfer of 80 backs the supplemented step' },
   ];
   const sums = readFileSync(resolve(root, 'vendor/erc8505/SHA256SUMS'), 'utf8').trim().split(/\s+/)[0];
   return {
