@@ -12,8 +12,8 @@
     "event": "TaskSupplemented(uint256 indexed task, uint256 amount, bytes32 brief)"
   },
   "reference": {
-    "erc8505": "https://github.com/kurokawasato/ERCs/tree/9f49fb912aad69c94e1103c327e6300b436c408c/assets/erc-8505",
-    "workRecordsSha256": "7d084e8822f988d0bff4b8c400649263b6a5310ee2ffcf84d1c184db1d6b14db"
+    "erc8505": "https://github.com/kurokawasato/ERCs/tree/f9e47862a9c538bafd7fca83036ae02d4e514d51/assets/erc-8505",
+    "workRecordsSha256": "08dc28232d97c74b3466513a91fd281a706ac3220391a571ed55af2b8b5e4242"
   },
   "source": {
     "chainId": 31337,
