@@ -7,10 +7,12 @@
 //
 // Rules added here:
 // - A descriptor MAY declare `supplemented` events with `task` and `amount`, and optionally `brief`.
-// - Every `supplemented` step comes after the task's `funded` step and before any `delivered` step.
+// - Every `supplemented` step comes after the task's `funded` step, before any `delivered` step and before the
+//   terminal step, so a task that lapses without delivery cannot be topped up after its refund.
 // - The terminal step settles the funded amount plus every supplement.
 // - A supplement above zero is a transfer of that amount from the funded step's client to the vault, in the same
-//   transaction, backed by its own `Transfer` log. A supplement of zero moves no money and needs no log.
+//   transaction, backed by its own `Transfer` log. When one transaction holds supplements of several tasks, each is
+//   checked against its own task's client. A supplement of zero moves no money and needs no log.
 // - The brief in force at delivery is the last brief logged by a `funded` or `supplemented` step before delivery.
 //
 // Pure: no network access. Node.js 18 or later.
@@ -72,6 +74,7 @@ export function judgeSupplemented(found) {
   const isSupplement = (s) => s.step === SUPPLEMENTED;
   const funded = steps.findIndex((s) => s.step === 'funded');
   const delivered = steps.findIndex((s) => s.step === 'delivered');
+  const terminal = steps.findIndex((s) => s.step === 'paid' || s.step === 'refunded');
   const supplemented = steps.filter(isSupplement).reduce((sum, s) => sum + BigInt(s.amount), 0n);
   const view = steps.flatMap((s, i) => {
     if (isSupplement(s)) return [];
@@ -84,6 +87,7 @@ export function judgeSupplemented(found) {
       if (!isSupplement(s)) return;
       if (funded < 0 || i < funded) problems.push('a supplemented step comes before the funded step');
       if (delivered >= 0 && i > delivered) problems.push('a supplemented step comes after a delivery');
+      if (terminal >= 0 && i > terminal) problems.push('a supplemented step comes after the terminal step');
     });
   }
   return { ...judged, problems, supplements: steps.filter(isSupplement).length, supplemented: supplemented.toString(), brief: briefInForce(steps) };
@@ -145,13 +149,22 @@ export function checkTask(source, logs, receipts, task) {
   const found = stepsOf(compiled, logs, task);
   const judged = judgeSupplemented(found);
   const errors = judged.problems.map((p) => `inconsistent: ${p}`);
-  const client = found.steps.find((s) => s.step === 'funded')?.client;
-  const clients = new Map(client ? [[BigInt(task), client]] : []);
+  const clientOf = (t) => stepsOf(compiled, logs, t).steps.find((s) => s.step === 'funded')?.client;
+  const clients = new Map();
   for (const tx of new Set(found.steps.filter((s) => MONEY.has(s.step)).map((s) => s.tx))) {
     const receipt = receipts[tx];
     if (!receipt) {
       errors.push(`the receipt of ${tx} is needed to check the task's money`);
       continue;
+    }
+    // A transaction may top up several tasks; each supplement is checked against its own task's client.
+    for (const log of receipt.logs) {
+      let d;
+      try { d = decodeLog(compiled, log); } catch { continue; }
+      if (d?.entry.step === SUPPLEMENTED && !clients.has(d.task)) {
+        const c = clientOf(d.task);
+        if (c) clients.set(d.task, c);
+      }
     }
     for (const m of unbackedTransfers(compiled, receipt, clients)) {
       if (m.task === BigInt(task)) errors.push(`no Transfer of ${m.amount} backs the ${m.step} step in ${tx}`);

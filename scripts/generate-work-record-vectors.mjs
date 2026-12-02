@@ -32,6 +32,9 @@ export async function buildVectors() {
   const key = (s) => ({ transactionHash: s.tx, logIndex: s.log });
   const increase = stepsOfTask('price-increase');
   const same = stepsOfTask('same-price');
+  const lapsed = stepsOfTask('amended-then-lapsed');
+  const lapsedSupplement = at(lapsed, 'supplemented');
+  const refunded = at(lapsed, 'refunded');
   const supplement = at(increase, 'supplemented');
   const delivered = at(increase, 'delivered');
   const paid = at(increase, 'paid');
@@ -65,9 +68,14 @@ export async function buildVectors() {
       patch: [{ op: 'setLog', transactionHash: supplement.tx, logIndex: transfer.logIndex,
         set: { topics: [transfer.topics[0], '0x' + word(run.parties.worker), transfer.topics[2]] } }],
       error: 'no Transfer of 80 backs the supplemented step' },
+    { name: 'supplement-after-refund', task: lapsed.task,
+      why: 'on a task that lapses without delivery, the supplemented log is moved behind the refund, into the refund transaction',
+      patch: [{ op: 'setLog', ...key(lapsedSupplement), set: { transactionHash: refunded.tx, blockNumber: refunded.block, logIndex: refunded.log + 1 } }],
+      error: 'a supplemented step comes after the terminal step' },
   ];
   const sums = readFileSync(resolve(root, 'vendor/erc8505/SHA256SUMS'), 'utf8').trim().split(/\s+/)[0];
   return {
+    license: 'CC0-1.0',
     description: 'ERC-8448 order lifecycles read as ERC-8505 work records with an optional supplemented step. Captured from a local Anvil chain; not re-readable from a public network.',
     proposal: { step: 'supplemented', required: ['task', 'amount'], optional: ['brief'], event: TASK_SUPPLEMENTED },
     reference: { erc8505: 'https://github.com/kurokawasato/ERCs/tree/f9e47862a9c538bafd7fca83036ae02d4e514d51/assets/erc-8505', workRecordsSha256: sums },

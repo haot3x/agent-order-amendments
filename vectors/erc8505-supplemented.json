@@ -1,4 +1,5 @@
 {
+  "license": "CC0-1.0",
   "description": "ERC-8448 order lifecycles read as ERC-8505 work records with an optional supplemented step. Captured from a local Anvil chain; not re-readable from a public network.",
   "proposal": {
     "step": "supplemented",
@@ -587,6 +588,24 @@
         }
       ],
       "error": "no Transfer of 80 backs the supplemented step"
+    },
+    {
+      "name": "supplement-after-refund",
+      "task": "40278165487189417135470940158126453048750122759410766822114647613107257297583",
+      "why": "on a task that lapses without delivery, the supplemented log is moved behind the refund, into the refund transaction",
+      "patch": [
+        {
+          "op": "setLog",
+          "transactionHash": "0x26d10ba4f55a6d159cc164808a1187958cf944365d87a3f7799ae7911a60eb1e",
+          "logIndex": 2,
+          "set": {
+            "transactionHash": "0xdf20c517991acb4c108d04560ffcd54c1aa4ed4f0a7169b06910a0d21e4f9488",
+            "blockNumber": 53,
+            "logIndex": 3
+          }
+        }
+      ],
+      "error": "a supplemented step comes after the terminal step"
     }
   ],
   "logs": [
