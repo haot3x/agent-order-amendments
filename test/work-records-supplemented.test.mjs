@@ -123,7 +123,7 @@ test('every expected reading in the vectors is what the reader returns', () => {
 });
 
 test('a reader fails every tampered case', () => {
-  assert.equal(vectors.mustFail.length, 6);
+  assert.equal(vectors.mustFail.length, 7);
   for (const c of vectors.mustFail) {
     const p = patched(c.patch);
     const r = checkTask(source, p.logs, p.receipts, c.task);
@@ -157,6 +157,38 @@ test('one transfer cannot back a supplement twice', () => {
   r[s.tx].logs.push({...log, logIndex: 99});
   const errors = checkTask(source, logs, r, t.task).errors;
   assert.ok(errors.some(e => e.includes('no Transfer of 80 backs the supplemented step')), JSON.stringify(errors));
+});
+
+test('the vector file is dedicated under CC0', () => {
+  assert.equal(vectors.license, 'CC0-1.0');
+});
+
+test('a supplement after the refund of a task never delivered is inconsistent', () => {
+  const c = vectors.mustFail.find(x => x.name === 'supplement-after-refund');
+  const p = patched(c.patch);
+  const r = checkTask(source, p.logs, p.receipts, c.task);
+  assert.ok(r.errors.includes('inconsistent: a supplemented step comes after the terminal step'), JSON.stringify(r.errors));
+  // The step still counts toward the sum, so the amounts alone would not catch it.
+  assert.ok(!r.errors.some(e => e.includes('settles')), JSON.stringify(r.errors));
+  assert.equal(r.outcome, 'lapsed');
+});
+
+test("each task's supplement in one transaction is checked against its own client", () => {
+  // Fold two tasks' top-ups into one receipt, as an escrow that batches amendments would log them.
+  const a = byName['price-increase'].expected.steps.find(x => x.step === 'supplemented');
+  const b = byName['two-amendments'].expected.steps.find(x => x.step === 'supplemented');
+  const moved = receipts[b.tx].logs.map(l => ({...l, transactionHash:a.tx, logIndex:l.logIndex + 50}));
+  const l = logs.map(x => (x.transactionHash === b.tx ? {...x, transactionHash:a.tx, logIndex:x.logIndex + 50} : x));
+  const r = {...receipts, [a.tx]:{logs:[...receipts[a.tx].logs, ...moved]}};
+  for (const name of ['price-increase', 'two-amendments']) assert.deepEqual(checkTask(source, l, r, byName[name].task).errors, [], name);
+  // The second task's top-up now comes from the worker: only that task fails.
+  const from = '0x' + BigInt(vectors.parties.worker).toString(16).padStart(64, '0');
+  const asset = source.asset.split(':').at(-1).toLowerCase();
+  const bad = structuredClone(r);
+  const t = bad[a.tx].logs.find(x => x.logIndex >= 50 && x.address.toLowerCase() === asset);
+  t.topics[1] = from;
+  assert.deepEqual(checkTask(source, l, bad, byName['price-increase'].task).errors, []);
+  assert.ok(checkTask(source, l, bad, byName['two-amendments'].task).errors.some(e => e.includes('no Transfer of 80 backs the supplemented step')));
 });
 
 test('descriptor rules for the supplemented step', () => {
