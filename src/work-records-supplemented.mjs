@@ -1,9 +1,9 @@
 // Experimental `supplemented` step for ERC-8505 Evaluated Work Records.
 //
-// ERC-8505 at the pinned revision requires exactly one `funded` step and a terminal step that settles the funded
-// amount, so an order whose price or terms changed under ERC-8448 gets no entry. This module adds one optional step on
-// top of the unmodified reference reader in vendor/erc8505 and leaves every other rule to it. It is a proposal under
-// discussion, not part of ERC-8505.
+// Without this step ERC-8505 requires exactly one `funded` step and a terminal step that settles the funded amount,
+// so an order whose price or terms changed under ERC-8448 gets no entry. This module adds one optional step on top of
+// the reference reader in vendor/erc8505, ignoring the reader's own handling of the step, and leaves every other rule
+// to it. ERC-8505 took the step into its draft at c32697a; the tests check this reader against that one.
 //
 // Rules added here:
 // - A descriptor MAY declare `supplemented` events with `task` and `amount`, and optionally `brief`.
