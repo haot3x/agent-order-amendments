@@ -78,7 +78,7 @@ export async function buildVectors() {
     license: 'CC0-1.0',
     description: 'ERC-8448 order lifecycles read as ERC-8505 work records with an optional supplemented step. Captured from a local Anvil chain; not re-readable from a public network.',
     proposal: { step: 'supplemented', required: ['task', 'amount'], optional: ['brief'], event: TASK_SUPPLEMENTED },
-    reference: { erc8505: 'https://github.com/kurokawasato/ERCs/tree/f9e47862a9c538bafd7fca83036ae02d4e514d51/assets/erc-8505', workRecordsSha256: sums },
+    reference: { erc8505: 'https://github.com/kurokawasato/ERCs/tree/c32697a89bddd66b9c57ce24ff3deb35d3cdfb67/assets/erc-8505', workRecordsSha256: sums },
     source: run.source, parties: run.parties, tasks, mustFail, logs: run.logs, receipts: run.receipts,
   };
 }

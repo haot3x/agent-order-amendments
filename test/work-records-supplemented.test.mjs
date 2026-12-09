@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {root} from '../scripts/compile.mjs';
 import {buildVectors} from '../scripts/generate-work-record-vectors.mjs';
 import {checkTask, compileSupplemented, readTask, withoutSupplemented} from '../src/work-records-supplemented.mjs';
-import {compileSource, judge, stepsOf} from '../vendor/erc8505/work-records.mjs';
+import {briefInForce, compileSource, judge, moneyTxs, stepsOf, supplementedTasks, unbackedTransfers} from '../vendor/erc8505/work-records.mjs';
 
 // ERC-8448 orders read as ERC-8505 work records with an optional supplemented step.
 // The committed vectors are checked offline; one live local run confirms they are current.
@@ -39,10 +39,41 @@ test('a fresh local run reproduces the committed vectors', () => {
   assert.deepEqual(live, vectors);
 });
 
-test('the descriptor is valid for the pinned reader once the supplemented events are removed', () => {
+test('the pinned ERC-8505 reader takes the descriptor with its supplemented events, and without them', () => {
+  assert.doesNotThrow(() => compileSource(source));
   assert.doesNotThrow(() => compileSource(withoutSupplemented(source)));
-  assert.throws(() => compileSource(source), /supplemented is not a step this profile defines/);
   assert.equal(source.events.filter(e => e.step === 'supplemented').length, 1);
+});
+
+// ERC-8505 defines the supplemented step itself since c32697a. This module's reader was written before that, on top
+// of a reader without the step; the two are independent, so they are checked against each other on every vector.
+function nativeErrors(l, r, task) {
+  const compiled = compileSource(source);
+  const found = stepsOf(compiled, l, task);
+  const errors = judge(found).problems.map(p => `inconsistent: ${p}`);
+  for (const tx of moneyTxs(found)) {
+    if (!r[tx]) { errors.push(`no receipt for ${tx}`); continue; }
+    const clients = new Map(supplementedTasks(compiled, r[tx]).map(t => [t, stepsOf(compiled, l, t).steps.find(s => s.step === 'funded')?.client]));
+    for (const m of unbackedTransfers(compiled, r[tx], undefined, clients)) if (m.task === BigInt(task)) errors.push(`no Transfer of ${m.amount}`);
+  }
+  return {found, errors};
+}
+
+test('the native ERC-8505 reader agrees on every task', () => {
+  for (const t of vectors.tasks) {
+    const {found, errors} = nativeErrors(logs, receipts, t.task);
+    assert.deepEqual(errors, [], t.name);
+    assert.equal(judge(found).outcome, t.expected.outcome, t.name);
+    assert.deepEqual(found.steps, t.expected.steps, t.name);
+    assert.equal(briefInForce(found.steps), t.expected.briefInForce, t.name);
+  }
+});
+
+test('the native ERC-8505 reader fails every tampered case', () => {
+  for (const c of vectors.mustFail) {
+    const p = patched(c.patch);
+    assert.ok(nativeErrors(p.logs, p.receipts, c.task).errors.length > 0, c.name);
+  }
 });
 
 test('a price increase is one supplement, backed by its own transfer, and the payment settles the sum', () => {
@@ -55,7 +86,7 @@ test('a price increase is one supplement, backed by its own transfer, and the pa
   assert.equal(r.steps[0].client, vectors.parties.client);
 });
 
-test('the pinned rules give the same paid order no entry', () => {
+test('without the step the same paid order gets no entry', () => {
   const before = judge(stepsOf(compileSource(withoutSupplemented(source)), logs, byName['price-increase'].task));
   assert.equal(before.outcome, 'accepted');
   assert.deepEqual(before.problems, ['the terminal step settles 180 of 100 funded']);
