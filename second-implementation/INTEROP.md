@@ -80,3 +80,26 @@ natural one, not that the text requires it.
 
 Each row except A6 and A12 is a candidate for one clarifying sentence in the specification, so that a third
 implementation does not have to guess.
+
+## ERC-8001 Core rules against the ERC-8001 reference
+
+[`interop/core8001.mjs`](interop/core8001.mjs) runs the Core rules this profile relies on against three contracts:
+the two implementations here and the ERC-8001 reference implementation. It compares only whether each transaction was
+accepted and the status `getCoordinationStatus` then reports, since the ERC-8001 reference executes by echoing the
+payload. The seven scenarios are `getIntentHash`, execution at and one second before the intent's expiry, a Ready intent
+whose earliest acceptance lapses, a Proposed intent with a lapsed acceptance, acceptance at its own expiry, cancellation
+before and after expiry, and a 64-byte ERC-2098 acceptance with a single execution.
+
+Run on 11 December 2026 against the reference from ethereum/ERCs#2357 (commit `2f3288c` of KBryan/ERCs), with the
+domain-name erratum from ethereum/ERCs#2258 applied, all seven agree
+([output](../evidence/2026-12-11-erc8001-core-2357.txt)). The same scenarios against the reference on ethereum/ERCs
+master, with only that erratum applied, agree on three: it executes at the expiry second, keeps a Ready intent Ready
+after an acceptance lapses, and refuses a third party's cleanup of an expired intent
+([negative control](../evidence/2026-12-11-erc8001-core-master-control.txt)).
+
+To reproduce, build `assets/erc-8001/contracts/AgentCoordination.sol` from that branch with `DOMAIN_NAME = "ERC-8001"`
+and pass the Foundry artifact as `ERC8001_ARTIFACT`:
+
+```sh
+ERC8001_ARTIFACT=path/to/out/AgentCoordination.sol/AgentCoordination.json npm run core:erc8001
+```

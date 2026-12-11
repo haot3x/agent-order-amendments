@@ -1,0 +1,30 @@
+# Negative control: the same scenarios against ethereum/ERCs master's AgentCoordination.sol, with only E1 applied
+same  intentHash
+      reference {"matches":true}
+      second    {"matches":true}
+      erc8001   {"matches":true}
+DIFF  executeAtExpiry
+      reference {"propose":["ok","ok"],"accept":["ok","ok","ok","ok"],"oneBefore":"ok","statusB":"Executed","atExpiry":"revert","statusAfter":"Expired"}
+      second    {"propose":["ok","ok"],"accept":["ok","ok","ok","ok"],"oneBefore":"ok","statusB":"Executed","atExpiry":"revert","statusAfter":"Expired"}
+      erc8001   {"propose":["ok","ok"],"accept":["ok","ok","ok","ok"],"oneBefore":"ok","statusB":"Executed","atExpiry":"ok","statusAfter":"Executed"}
+DIFF  lapsedAcceptance
+      reference {"propose":"ok","accept":["ok","ok"],"ready":"Ready","before":"Ready","atCutoff":"Expired","execute":"revert"}
+      second    {"propose":"ok","accept":["ok","ok"],"ready":"Ready","before":"Ready","atCutoff":"Expired","execute":"revert"}
+      erc8001   {"propose":"ok","accept":["ok","ok"],"ready":"Ready","before":"Ready","atCutoff":"Ready","execute":"ok"}
+DIFF  proposedLapsed
+      reference {"propose":"ok","first":"ok","status":"Proposed","second":"ok","after":"Expired"}
+      second    {"propose":"ok","first":"ok","status":"Proposed","second":"ok","after":"Expired"}
+      erc8001   {"propose":"ok","first":"ok","status":"Proposed","second":"ok","after":"Ready"}
+same  acceptAtOwnExpiry
+      reference {"propose":"ok","accept":"revert"}
+      second    {"propose":"ok","accept":"revert"}
+      erc8001   {"propose":"ok","accept":"revert"}
+DIFF  cancel
+      reference {"propose":["ok","ok"],"byOtherBefore":"revert","byProposerBefore":"ok","statusA":"Cancelled","byOtherAfter":"ok","statusB":"Cancelled","again":"revert"}
+      second    {"propose":["ok","ok"],"byOtherBefore":"revert","byProposerBefore":"ok","statusA":"Cancelled","byOtherAfter":"ok","statusB":"Cancelled","again":"revert"}
+      erc8001   {"propose":["ok","ok"],"byOtherBefore":"revert","byProposerBefore":"ok","statusA":"Cancelled","byOtherAfter":"revert","statusB":"Proposed","again":"revert"}
+same  compactAndOnce
+      reference {"propose":"ok","compactAccept":"ok","accept":"ok","execute":"ok","status":"Executed","again":"revert"}
+      second    {"propose":"ok","compactAccept":"ok","accept":"ok","execute":"ok","status":"Executed","again":"revert"}
+      erc8001   {"propose":"ok","compactAccept":"ok","accept":"ok","execute":"ok","status":"Executed","again":"revert"}
+3/7 Core scenarios agree

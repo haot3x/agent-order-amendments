@@ -1,0 +1,31 @@
+# ERC-8001 Core check, 2026-12-11
+# erc8001 = assets/erc-8001/contracts/AgentCoordination.sol from ethereum/ERCs#2357 (KBryan/ERCs 2f3288c789b8429a5c5d7c262e95c8074e3b240c), with errata E1 of ethereum/ERCs#2258 applied (DOMAIN_NAME "ERC-8001")
+same  intentHash
+      reference {"matches":true}
+      second    {"matches":true}
+      erc8001   {"matches":true}
+same  executeAtExpiry
+      reference {"propose":["ok","ok"],"accept":["ok","ok","ok","ok"],"oneBefore":"ok","statusB":"Executed","atExpiry":"revert","statusAfter":"Expired"}
+      second    {"propose":["ok","ok"],"accept":["ok","ok","ok","ok"],"oneBefore":"ok","statusB":"Executed","atExpiry":"revert","statusAfter":"Expired"}
+      erc8001   {"propose":["ok","ok"],"accept":["ok","ok","ok","ok"],"oneBefore":"ok","statusB":"Executed","atExpiry":"revert","statusAfter":"Expired"}
+same  lapsedAcceptance
+      reference {"propose":"ok","accept":["ok","ok"],"ready":"Ready","before":"Ready","atCutoff":"Expired","execute":"revert"}
+      second    {"propose":"ok","accept":["ok","ok"],"ready":"Ready","before":"Ready","atCutoff":"Expired","execute":"revert"}
+      erc8001   {"propose":"ok","accept":["ok","ok"],"ready":"Ready","before":"Ready","atCutoff":"Expired","execute":"revert"}
+same  proposedLapsed
+      reference {"propose":"ok","first":"ok","status":"Proposed","second":"ok","after":"Expired"}
+      second    {"propose":"ok","first":"ok","status":"Proposed","second":"ok","after":"Expired"}
+      erc8001   {"propose":"ok","first":"ok","status":"Proposed","second":"ok","after":"Expired"}
+same  acceptAtOwnExpiry
+      reference {"propose":"ok","accept":"revert"}
+      second    {"propose":"ok","accept":"revert"}
+      erc8001   {"propose":"ok","accept":"revert"}
+same  cancel
+      reference {"propose":["ok","ok"],"byOtherBefore":"revert","byProposerBefore":"ok","statusA":"Cancelled","byOtherAfter":"ok","statusB":"Cancelled","again":"revert"}
+      second    {"propose":["ok","ok"],"byOtherBefore":"revert","byProposerBefore":"ok","statusA":"Cancelled","byOtherAfter":"ok","statusB":"Cancelled","again":"revert"}
+      erc8001   {"propose":["ok","ok"],"byOtherBefore":"revert","byProposerBefore":"ok","statusA":"Cancelled","byOtherAfter":"ok","statusB":"Cancelled","again":"revert"}
+same  compactAndOnce
+      reference {"propose":"ok","compactAccept":"ok","accept":"ok","execute":"ok","status":"Executed","again":"revert"}
+      second    {"propose":"ok","compactAccept":"ok","accept":"ok","execute":"ok","status":"Executed","again":"revert"}
+      erc8001   {"propose":"ok","compactAccept":"ok","accept":"ok","execute":"ok","status":"Executed","again":"revert"}
+7/7 Core scenarios agree

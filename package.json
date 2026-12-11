@@ -21,7 +21,8 @@
     "observe:interop": "node second-implementation/interop/observe.mjs",
     "test:work-records": "node --test test/work-records-supplemented.test.mjs",
     "test:state": "node --test test/amendment-state-evm.test.mjs",
-    "test:criteria": "node --test test/criteria-supersession-evm.test.mjs"
+    "test:criteria": "node --test test/criteria-supersession-evm.test.mjs",
+    "core:erc8001": "node second-implementation/interop/core8001.mjs"
   },
   "dependencies": {
     "ethers": "6.17.0"
