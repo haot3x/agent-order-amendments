@@ -338,8 +338,11 @@ contract AgentOrderAmendments is IAgentCoordination, IOrderAmendments {
         // --- one execution attempt begins here and is consumed whatever the application does ---
         c.status = Status.Executed;
 
+        // The application always receives exactly APPLICATION_GAS, whatever gas limit the caller chose; a caller that
+        // cannot forward it under EIP-150's 63/64 rule reverts whole and leaves the intent Ready.
+        if (gasleft() < APPLICATION_GAS * 64 / 63 + CALL_OVERHEAD) revert InsufficientExecutionGas();
         uint256 gasBefore = gasleft();
-        (success, result) = address(this).call(
+        (success, result) = address(this).call{gas: APPLICATION_GAS}(
             abi.encodeCall(
                 this.applyOrderAmendment,
                 (intentHash, payload.version, payload.coordinationType, payload.coordinationData)
@@ -374,6 +377,23 @@ contract AgentOrderAmendments is IAgentCoordination, IOrderAmendments {
     {
         Coordination storage c = _coordinations[intentHash];
         return (_effectiveStatus(c), c.proposer, c.participants, c.acceptedBy, c.expiry);
+    }
+
+    uint256 public constant APPLICATION_GAS = 500_000;
+    uint256 private constant CALL_OVERHEAD = 30_000;
+
+    function getApplicationGas() external pure returns (uint256) {
+        return APPLICATION_GAS;
+    }
+
+    function getExecutionDeadline(bytes32 intentHash) external view returns (uint64 deadline) {
+        Coordination storage c = _coordinations[intentHash];
+        deadline = c.expiry;
+        uint256 n = c.participants.length;
+        for (uint256 i = 0; i < n; ++i) {
+            uint64 e = c.acceptanceExpiry[c.participants[i]];
+            if (e != 0 && e < deadline) deadline = e;
+        }
     }
 
     function getRequiredAcceptances(bytes32 intentHash) external view returns (uint256) {

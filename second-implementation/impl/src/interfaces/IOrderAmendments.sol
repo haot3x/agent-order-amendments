@@ -25,6 +25,7 @@ struct AmendmentData {
 /// The part of ERC-8448 that is standardized on top of ERC-8001.
 interface IOrderAmendments {
     error UnknownOrder(bytes32 orderId);
+    error InsufficientExecutionGas();
 
     event AmendmentsInvalidated(bytes32 indexed orderId, address indexed participant, uint256 amendmentNonce);
     event OrderAmendmentApplied(
@@ -51,4 +52,11 @@ interface IOrderAmendments {
         );
 
     function invalidateAmendments(bytes32 orderId) external;
+
+    /// The first timestamp at which execution reverts as expired: the earlier of the intent's expiry and the
+    /// earliest expiry among recorded acceptances. Zero for an unknown intent.
+    function getExecutionDeadline(bytes32 intentHash) external view returns (uint64);
+
+    /// The exact gas every isolated application call receives.
+    function getApplicationGas() external view returns (uint256);
 }

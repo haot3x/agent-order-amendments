@@ -56,6 +56,11 @@ contract ExperimentalOrderAmendments is EIP712, ReentrancyGuard {
     mapping(address => uint64) private agentNonces;
 
     error UnknownOrder(bytes32 orderId);
+    error InsufficientExecutionGas();
+    /// Gas given to every isolated application call; see getApplicationGas.
+    uint256 public constant APPLICATION_GAS = 500_000;
+    /// Margin for encoding the self-call and the call's base cost before gas is forwarded.
+    uint256 private constant CALL_OVERHEAD = 30_000;
 
     event CoordinationProposed(bytes32 indexed intentHash, address indexed proposer, bytes32 coordinationType, uint256 participantCount, uint256 coordinationValue);
     event CoordinationAccepted(bytes32 indexed intentHash, address indexed participant, bytes32 acceptanceHash, uint256 acceptedCount, uint256 requiredCount);
@@ -271,10 +276,14 @@ contract ExperimentalOrderAmendments is EIP712, ReentrancyGuard {
         require(getPayloadHash(p) == c.payloadHash, "PAYLOAD_HASH");
         require(executionData.length == 0, "UNSIGNED_EXECUTION_DATA");
         c.status = Status.Executed;
+        // The isolated call always receives exactly APPLICATION_GAS, so its outcome does not depend on
+        // the gas limit the caller picked. EIP-150 forwards at most 63/64 of what is left: a caller that
+        // cannot cover that reverts whole and the intent stays Ready.
+        if (gasleft() < APPLICATION_GAS * 64 / 63 + CALL_OVERHEAD) revert InsufficientExecutionGas();
         uint256 start = gasleft();
         // Isolated EVM call: a failed funding/application attempt rolls back all
         // order/token writes, while Core records this intent's failed attempt.
-        try this.applyPayload(h, p, executionData) returns (bytes memory applied) {
+        try this.applyPayload{gas: APPLICATION_GAS}(h, p, executionData) returns (bytes memory applied) {
             success = true; result = applied;
         } catch (bytes memory reason) { result = reason; }
         emit CoordinationExecuted(h, msg.sender, success, start - gasleft(), result);
@@ -326,6 +335,13 @@ contract ExperimentalOrderAmendments is EIP712, ReentrancyGuard {
         Coordination storage c = coordinations[h]; status = c.status;
         if ((status == Status.Proposed || status == Status.Ready) && (block.timestamp >= c.expiry || (status == Status.Ready && block.timestamp >= c.minAcceptanceExpiry))) status = Status.Expired;
         return (status, c.proposer, c.participants, c.acceptedBy, c.expiry);
+    }
+    function getApplicationGas() external pure returns (uint256) { return APPLICATION_GAS; }
+    /// First timestamp at which execution reverts as expired: the earlier of the intent's expiry and the
+    /// earliest expiry among recorded acceptances. Zero for an unknown intent.
+    function getExecutionDeadline(bytes32 h) external view returns (uint64) {
+        Coordination storage c = coordinations[h];
+        return c.expiry < c.minAcceptanceExpiry ? c.expiry : c.minAcceptanceExpiry;
     }
     function getRequiredAcceptances(bytes32 h) external view returns (uint256) { return coordinations[h].participants.length; }
     function getAgentNonce(address agent) external view returns (uint64) { return agentNonces[agent]; }

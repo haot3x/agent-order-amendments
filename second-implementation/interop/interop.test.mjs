@@ -153,6 +153,19 @@ both('the published vector applies through the real entry points on a live chain
   assert.deepEqual([o.after.revision, o.after.amendmentNonce, o.after.terms.totalPrice, o.after.terms.deadline], ['1', '1', '180', '2000020000'], name);
 });
 
+both('the relayer\'s gas limit never decides the outcome of an application', (s, name) => {
+  const o = s['a relayer chooses the gas limit'];
+  assert.equal(o.applicationGas, '500000', name);
+  // A token that fits the application gas: every attempt that runs applies the amendment.
+  assert.equal(o.fits.consumedFailure, 0, name); assert.equal(o.fits.other, 0, name); assert.ok(o.fits.applied > 0, name);
+  // A token that needs more: every attempt that runs fails alike, however much gas the relayer sent.
+  assert.equal(o.exceeds.applied, 0, name); assert.equal(o.exceeds.other, 0, name); assert.ok(o.exceeds.consumedFailure > 0, name);
+});
+
+both('the execution deadline is the earlier of the intent expiry and the earliest acceptance expiry', (s, name) => {
+  assert.deepEqual(s['execution deadline view'], { unknown: '0', proposed: '2000090000', afterBuyer: '2000080000', ready: '2000080000', status: 'Ready' }, name);
+});
+
 // What differs between the two, as paths into the observations.
 function differences(a, b, path = '') {
   if (a && b && typeof a === 'object' && typeof b === 'object') {
@@ -165,5 +178,5 @@ test('the two implementations agree on everything observed except the bytes of a
   const diff = differences(seen.reference, seen.second);
   assert.ok(diff.length > 0, 'the failed result bytes are expected to differ');
   for (const path of diff) assert.match(path, /\/failureResultBytes$/, path);
-  assert.equal(Object.keys(seen.reference).length, 22);
+  assert.equal(Object.keys(seen.reference).length, 24);
 });

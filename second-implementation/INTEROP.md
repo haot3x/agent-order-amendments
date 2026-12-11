@@ -10,9 +10,9 @@ Run on 28 November 2026 with the reference implementation at the repository root
 `executeCoordination`, `cancelCoordination`, `invalidateAmendments` and the status getters. It never sees either
 implementation's own ABI.
 
-[`interop/scenarios.mjs`](interop/scenarios.mjs) runs the same 21 scenarios against each implementation on a fresh
+[`interop/scenarios.mjs`](interop/scenarios.mjs) runs the same 23 scenarios against each implementation on a fresh
 local chain and records what an outside observer sees: whether each transaction was accepted, the decoded events in
-real receipts, the common view, token balances and coordination status. A 22nd scenario places each implementation's
+real receipts, the common view, token balances and coordination status. A 24th scenario places each implementation's
 code at the published vector's verifying contract address and submits the vector's published signatures.
 
 [`interop/interop.test.mjs`](interop/interop.test.mjs) checks each scenario against the specification on both
@@ -76,10 +76,39 @@ natural one, not that the text requires it.
 | A9 | Status when an acceptance expired before the intent | Both report Expired and revert execution without consuming |
 | A10 | `finalStatus` when cancelling an expired intent | Both emit Cancelled |
 | A11 | `getIntentHash` missing from the required interface | Both expose the same selector |
-| A12 | Gas-limited execution consuming an intent | Not observed |
+| A12 | Gas-limited execution consuming an intent | Both now give the application exactly `getApplicationGas()`; see below |
 
-Each row except A6 and A12 is a candidate for one clarifying sentence in the specification, so that a third
+Each row except A6 and A12 was a candidate for one clarifying sentence in the specification, so that a third
 implementation does not have to guess.
+
+## Gas chosen by the relayer
+
+KBryan pointed out on ethereum/ERCs#2356 that, since anyone may execute and a failed application consumes the intent,
+a relayer can pick a gas limit at which only the application runs out and so burn valid consent. Checking after the
+call whether less than 1/63 of the gas was left does not stop this: when the gas runs out inside the token, the
+application frame gets its own 1/64 back and reverts normally. Against a token whose transfer spends several hundred thousand gas,
+both implementations without a fix recorded a failed application at every gas limit from the estimate to twice it.
+
+Both now forward exactly `getApplicationGas()` (500,000 here) to the isolated call, and revert the whole execution,
+leaving the intent Ready, with `InsufficientExecutionGas()` when the gas left cannot forward that amount under
+EIP-150. The scenario "a relayer chooses the gas limit" sweeps the relayer's limit from half the estimate to three times
+it, 51 limits, for two tokens:
+
+| Token transfer needs | Applied | Failed application | Reverted, intent Ready |
+| --- | --- | --- | --- |
+| about 200k gas, within the application gas | 41 | 0 | 10 |
+| more than the application gas | 0 | 41 | 10 |
+
+Both implementations record the same counts. Whether an application fits is now a property of the order's token and
+the coordinator, visible before signing, rather than of the relayer's gas limit.
+
+`getExecutionDeadline(bytes32)` answers Revinand's question in the thread: it returns the first timestamp at which
+execution reverts as expired, the earlier of the intent's expiry and the earliest recorded acceptance expiry, or zero for
+an unknown intent. Both implementations agree on it before any acceptance, after one and when Ready.
+
+The work-record vectors' transactions now carry fixed gas limits and fees, so their hashes no longer move when a contract
+change shifts a gas estimate; the `gasUsed` field of `CoordinationExecuted` still does, as the profile leaves it
+implementation-defined.
 
 ## ERC-8001 Core rules against the ERC-8001 reference
 

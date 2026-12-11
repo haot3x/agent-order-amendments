@@ -8,6 +8,9 @@ const PAYLOAD = 'tuple(bytes32 version,bytes32 coordinationType,bytes coordinati
 const ATTESTATION = 'tuple(bytes32 intentHash,address participant,uint64 nonce,uint64 expiry,bytes32 conditionsHash,bytes signature)';
 export const COMMON_ABI = [
   'error UnknownOrder(bytes32 orderId)',
+  'error InsufficientExecutionGas()',
+  'function getExecutionDeadline(bytes32 intentHash) view returns (uint64)',
+  'function getApplicationGas() view returns (uint256)',
   `function getAmendmentState(bytes32 orderId) view returns (address buyer,address provider,address paymentAsset,uint64 revision,bytes32 termsHash,uint256 amendmentNonce,${TERMS} terms,bool eligible)`,
   'function invalidateAmendments(bytes32 orderId)',
   `function proposeCoordination(${INTENT} intent,bytes signature,${PAYLOAD} payload) returns (bytes32 intentHash)`,
