@@ -10,10 +10,13 @@ contract TestToken is ERC20 {
     address public callbackTarget;
     bytes public callbackData;
     bool public callbackSucceeded;
+    uint256 public burnRounds;
     constructor() ERC20("Disposable test units", "TEST") {}
     function mint(address to, uint256 amount) external { _mint(to, amount); }
     function setFailAfterTransfer(bool fail) external { failAfterTransfer = fail; }
     function setCallback(address target, bytes calldata data) external { callbackTarget = target; callbackData = data; }
+    /// Makes transferFrom spend gas, as a token with heavy hooks would; running out reverts the transfer.
+    function setBurnRounds(uint256 rounds) external { burnRounds = rounds; }
     function transfer(address to, uint256 amount) public override returns (bool) {
         super.transfer(to, amount);
         if (callbackTarget != address(0)) (callbackSucceeded,) = callbackTarget.call(callbackData);
@@ -21,6 +24,7 @@ contract TestToken is ERC20 {
     }
     function transferFrom(address from, address to, uint256 amount) public virtual override returns (bool) {
         super.transferFrom(from, to, amount);
+        for (uint256 i = burnRounds; i > 0; --i) assembly { mstore(0, keccak256(0, 64)) }
         if (callbackTarget != address(0)) (callbackSucceeded,) = callbackTarget.call(callbackData);
         return !failAfterTransfer;
     }

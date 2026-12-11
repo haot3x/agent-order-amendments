@@ -418,6 +418,47 @@ export async function observe(name) {
         acceptsWhileWalletRejects: whileRejecting.accepts, walletBalance: (await token.balanceOf(wallet.target)).toString() };
     });
 
+    await scenario('a relayer chooses the gas limit', async () => {
+      // Sweep the relayer's gas limit for a supplement whose token needs about 200k gas, and for one whose token needs
+      // more than the application gas. Each attempt either reverts whole, leaving the intent Ready, or reaches the
+      // same outcome as every other attempt that ran: the relayer's choice never decides it.
+      const sweep = async (tag, rounds) => {
+        const orderId = await open(tag);
+        await send(token.setBurnRounds(rounds));
+        const p = await amend(orderId, `${tag}/1`, 180n);
+        await consent(p);
+        const needed = await c.connect(relayer).executeCoordination.estimateGas(p.intentHash, p.payload, '0x');
+        const outcomes = { applied: 0, consumedFailure: 0, revertedReady: 0, other: 0 };
+        for (let i = 50; i <= 300; i += 5) {
+          const snap = await rpc.send('evm_snapshot', []);
+          const gasLimit = (needed * BigInt(i)) / 100n;
+          const r = await attempt(() => send(c.connect(relayer).executeCoordination(p.intentHash, p.payload, '0x', { gasLimit })));
+          const st = await status(p.intentHash);
+          if (r.ok) {
+            const ex = eventsOf(r.receipt).find((e) => e.name === 'CoordinationExecuted');
+            outcomes[ex.args.success ? 'applied' : 'consumedFailure']++;
+          } else outcomes[st === 'Ready' ? 'revertedReady' : 'other']++;
+          await rpc.send('evm_revert', [snap]);
+        }
+        await send(token.setBurnRounds(0n));
+        return outcomes;
+      };
+      return { applicationGas: (await c.getApplicationGas()).toString(), fits: await sweep('gas-fits', 2000n), exceeds: await sweep('gas-exceeds', 10000n) };
+    });
+
+    await scenario('execution deadline view', async () => {
+      const orderId = await open('deadline');
+      const p = await amend(orderId, 'deadline/1', 120n, { signers: [{ ...B, expiry: 2000080000n }, P] });
+      const deadline = async () => (await c.getExecutionDeadline(p.intentHash)).toString();
+      const unknown = (await c.getExecutionDeadline(id('interop/no-intent'))).toString();
+      await send(c.proposeCoordination(p.intent, p.intentSignature, p.payload));
+      const proposed = await deadline();
+      await send(c.connect(buyer).acceptCoordination(p.intentHash, p.acceptances[0]));
+      const afterBuyer = await deadline();
+      await send(c.connect(provider).acceptCoordination(p.intentHash, p.acceptances[1]));
+      return { unknown, proposed, afterBuyer, ready: await deadline(), status: await status(p.intentHash) };
+    });
+
     return { implementation: impl.label, scenarios };
   } finally {
     await chain.close();

@@ -41,6 +41,9 @@ export function descriptorOf({ chainId, contract, asset, fromBlock }) {
 export async function runScenarios() {
   const env = await localEvm(compile([FIXTURE]));
   try {
+    // Every call carries a fixed gas limit and fees, so the vectors' transaction hashes do not move when a contract
+    // change shifts a gas estimate.
+    for (const signer of env.signers) { const sendTx = signer.sendTransaction.bind(signer); signer.sendTransaction = (tx) => sendTx(tx.to ? { gasLimit: 3000000n, maxFeePerGas: 10000000000n, maxPriorityFeePerGas: 1000000000n, ...tx } : tx); }
     const [buyer, provider, executor] = env.signers;
     const [buyerKey, providerKey] = env.wallets;
     const token = await env.deploy('TestToken');

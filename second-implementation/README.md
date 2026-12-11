@@ -14,12 +14,12 @@ knows nothing but the specification.
 | `spec/` | The three pinned inputs: ERC-8448, ERC-8001 and the published vector |
 | `impl/` | The second implementation: Solidity 0.8.30, Foundry, no third-party contract libraries, 176 tests |
 | `impl/SPEC-NOTES.md` | Every place the text had to be interpreted while implementing it |
-| `interop/` | A spec-level client, 22 scenarios run against both implementations, 21 tests |
+| `interop/` | A spec-level client, 24 scenarios run against both implementations, 23 tests |
 | `INTEROP.md` | Results, and what they say about each open point in the spec notes |
 
 ## Result
 
-Across 22 scenarios the two implementations agree on every observation except one: the bytes of `result` when an
+Across 24 scenarios the two implementations agree on every observation except one: the bytes of `result` when an
 application fails, which the specification leaves undefined. The published vector's real signatures apply through
 the real entry points of both, on a live local chain. Details are in [INTEROP.md](INTEROP.md).
 
@@ -60,3 +60,7 @@ writes the raw observations of both implementations to `second-implementation/in
   that.
 
 Code is under the repository's MIT license. The files in `spec/` are CC0-1.0 copies from ethereum/ERCs.
+
+On 11 December 2026 the fixed application gas and `getExecutionDeadline`, both answers to review on ethereum/ERCs#2356,
+were added to this implementation by hand, alongside the same change to the reference; it is no longer written only from
+the published text. See [INTEROP.md](INTEROP.md#gas-chosen-by-the-relayer).
