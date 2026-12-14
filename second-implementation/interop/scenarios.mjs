@@ -4,8 +4,8 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { AbiCoder, Contract, ContractFactory, HDNodeWallet, JsonRpcProvider, MaxUint256, Wallet, id } from 'ethers';
-import { COMMON_ABI, STATUS, common, hashIntent, hashTerms, prepareAmendment } from './client.mjs';
+import { AbiCoder, Contract, ContractFactory, HDNodeWallet, JsonRpcProvider, MaxUint256, Wallet, id, verifyTypedData } from 'ethers';
+import { ACCEPTANCE_TYPES, COMMON_ABI, STATUS, common, domainOf, hashIntent, hashTerms, prepareAmendment } from './client.mjs';
 import { compile } from '../../scripts/compile.mjs';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
@@ -18,9 +18,9 @@ const coder = AbiCoder.defaultAbiCoder();
 const send = async (promise) => (await promise).wait();
 const TRANSFER = id('Transfer(address,address,uint256)');
 
-export async function startChain() {
+export async function startChain({ hardfork = 'cancun' } = {}) {
   const proc = spawn(process.execPath, [here('../../node_modules/@foundry-rs/anvil/bin.mjs'), '--host', '127.0.0.1', '--port', '0',
-    '--chain-id', '31337', '--hardfork', 'cancun', '--timestamp', String(GENESIS)], { stdio: ['ignore', 'pipe', 'pipe'] });
+    '--chain-id', '31337', '--hardfork', hardfork, '--timestamp', String(GENESIS)], { stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
   const url = await new Promise((resolve, reject) => {
     const timeout = setTimeout(() => { proc.kill(); reject(new Error('local chain startup timeout')); }, 15000);
@@ -446,6 +446,37 @@ export async function observe(name) {
       return { applicationGas: (await c.getApplicationGas()).toString(), fits: await sweep('gas-fits', 2000n), exceeds: await sweep('gas-exceeds', 10000n) };
     });
 
+    await scenario('the gas limit at the threshold', async () => {
+      // A token tuned so the application needs all but one burn round of the application gas. If the pre-check left
+      // too little room, the call at the smallest accepted limit would quietly get less gas and fail; it must apply.
+      // One more round and the application fails at every limit that runs. Calls are simulated with eth_call.
+      const orderId = await open('gas-threshold');
+      const p = await amend(orderId, 'gas-threshold/1', 180n);
+      await consent(p);
+      const insufficient = common.getError('InsufficientExecutionGas').selector;
+      const run = async (gasLimit) => {
+        try { return (await c.connect(relayer).executeCoordination.staticCall(p.intentHash, p.payload, '0x', { gasLimit })).success ? 'applied' : 'failed'; }
+        catch (e) { return e.data === insufficient ? 'insufficient' : 'reverted'; }
+      };
+      const runs = (o) => o === 'applied' || o === 'failed';
+      let lo = 0n, hi = 20000n;
+      while (lo < hi) { const mid = (lo + hi + 1n) / 2n; await send(token.setBurnRounds(mid)); if ((await run(3000000n)) === 'applied') lo = mid; else hi = mid - 1n; }
+      const sweep = async (rounds) => {
+        await send(token.setBurnRounds(rounds));
+        let a = 100000n, b = 3000000n;
+        while (a < b) { const m = (a + b) / 2n; if (runs(await run(m))) b = m; else a = m + 1n; }
+        const below = new Set(), from = new Set();
+        for (let g = a - 50n; g < a; g++) below.add(await run(g));
+        for (let g = a; g <= a + 300n; g++) from.add(await run(g));
+        for (let g = a + 301n; g <= 3000000n; g += 25000n) from.add(await run(g));
+        return { threshold: a, below: [...below].sort(), from: [...from].sort() };
+      };
+      const tight = await sweep(lo);
+      const over = await sweep(lo + 1n);
+      return { tight: { below: tight.below, from: tight.from }, overByOne: { below: over.below, from: over.from },
+        measured: { rounds: lo.toString(), threshold: tight.threshold.toString(), thresholdOverByOne: over.threshold.toString() } };
+    });
+
     await scenario('execution deadline view', async () => {
       const orderId = await open('deadline');
       const p = await amend(orderId, 'deadline/1', 120n, { signers: [{ ...B, expiry: 2000080000n }, P] });
@@ -511,6 +542,124 @@ export async function replayVector(name) {
       applied: { intentHash: applied.args.intentHash === vector.expected.intentStructHash, revision: applied.args.revision.toString(),
         previousTermsHash: applied.args.previousTermsHash === vector.data.baseTermsHash, newTermsHash: applied.args.newTermsHash === vector.expected.termsHash, supplement: applied.args.supplement.toString() },
       after: viewOf(await c.getAmendmentState(vector.data.orderId)) };
+  } finally {
+    await chain.close();
+  }
+}
+
+/**
+ * Replays the chained vector: two amendments on one order, each signature published in its 65-byte and its 64-byte
+ * ERC-2098 form. Replay protection must hold whichever form a resubmission uses.
+ */
+export async function replayChainedVector(name) {
+  const impl = IMPLEMENTATIONS[name];
+  const vector = JSON.parse(readFileSync(here('../../vectors/order-amendment-v1-chained.json'), 'utf8'));
+  const chain = await startChain();
+  try {
+    const { rpc, signers } = chain;
+    const [deployer, , relayer] = signers;
+    const tokenArtifact = reference('TestToken');
+    const token = await (await new ContractFactory(tokenArtifact.abi, tokenArtifact.bytecode, deployer).deploy()).waitForDeployment();
+    const built = impl.artifact();
+    const deployed = await (await new ContractFactory(built.abi, built.bytecode, deployer).deploy(...impl.constructorArgs(token.target))).waitForDeployment();
+    const at = vector.domain.verifyingContract;
+    await rpc.send('anvil_setCode', [at, await rpc.getCode(deployed.target)]);
+    const full = new Contract(at, built.abi, deployer);
+    const buyer = new Wallet('0x' + '1'.padStart(64, '0'), rpc);
+    const provider = new Wallet('0x' + '2'.padStart(64, '0'), rpc);
+    for (const w of [buyer, provider]) await rpc.send('anvil_setBalance', [w.address, '0x56BC75E2D63100000']);
+    const big = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' && /^\d+$/.test(v) ? BigInt(v) : v]));
+    const original = big(vector.originalTerms);
+    const [orderId] = [vector.steps[0].data.orderId];
+    await send(token.mint(buyer.address, 1000n));
+    await send(token.connect(buyer).approve(at, MaxUint256));
+    await send(buyer.sendTransaction({ to: at, data: impl.offerData(full, orderId, provider.address, token.target, original) }));
+    await send(provider.sendTransaction({ to: at, data: impl.agreeData(full, orderId, original) }));
+    const c = new Contract(at, COMMON_ABI, deployer);
+    const tx = async (fn) => { try { await send(fn()); return 'mined'; } catch { return 'reverted'; } };
+    const [s1, s2] = vector.steps.map((s) => ({ ...s, payload: big(s.payload), intent: big(s.intent) }));
+    const who = (a) => (a.message.participant === buyer.address ? buyer : provider);
+    const accept = (s, i, form) => c.connect(who(s.acceptances[i])).acceptCoordination(s.expected.intentStructHash, { ...big(s.acceptances[i].message), signature: s.acceptances[i][form] });
+    const exec = async (s) => {
+      try {
+        const r = await send(c.connect(relayer).executeCoordination(s.expected.intentStructHash, s.payload, '0x', { gasLimit: 2000000 }));
+        const events = r.logs.filter((l) => l.address === at).map((l) => { try { return common.parseLog(l); } catch { return null; } }).filter(Boolean);
+        const applied = events.find((e) => e.name === 'OrderAmendmentApplied');
+        return { success: events.find((e) => e.name === 'CoordinationExecuted').args.success,
+          revision: applied?.args.revision.toString(), supplement: applied?.args.supplement.toString(), newTermsHash: applied?.args.newTermsHash === s.expected.termsHash };
+      } catch { return 'reverted'; }
+    };
+    const out = {};
+    out.proposeCompact = await tx(() => c.proposeCoordination(s1.intent, s1.intentSignature.compact, s1.payload));
+    out.proposeAgainFull = await tx(() => c.proposeCoordination(s1.intent, s1.intentSignature.signature, s1.payload));
+    out.proposeAgainCompact = await tx(() => c.proposeCoordination(s1.intent, s1.intentSignature.compact, s1.payload));
+    out.accept0Compact = await tx(() => accept(s1, 0, 'compact'));
+    out.accept0AgainFull = await tx(() => accept(s1, 0, 'signature'));
+    out.accept1Full = await tx(() => accept(s1, 1, 'signature'));
+    out.accept1AgainCompact = await tx(() => accept(s1, 1, 'compact'));
+    out.second = { propose: await tx(() => c.proposeCoordination(s2.intent, s2.intentSignature.compact, s2.payload)),
+      accept0: await tx(() => accept(s2, 0, 'signature')), accept1: await tx(() => accept(s2, 1, 'compact')) };
+    // Before the first applies, the second's signed base is not current: a simulated execution fails without effect.
+    out.secondSimulatedFirst = (await c.connect(relayer).executeCoordination.staticCall(s2.expected.intentStructHash, s2.payload, '0x', { gasLimit: 2000000 })).success;
+    out.exec1 = await exec(s1);
+    out.exec1Again = await exec(s1);
+    out.exec2 = await exec(s2);
+    out.after = viewOf(await c.getAmendmentState(orderId));
+    out.afterMatchesSecond = out.after.termsHash === s2.expected.termsHash;
+    return out;
+  } finally {
+    await chain.close();
+  }
+}
+
+/**
+ * An EOA delegated under EIP-7702 has code, so the profile validates its signatures through ERC-1271 only. While its
+ * delegate accepts, its acceptance goes through; once the delegate rejects, the same key's ECDSA signature does not.
+ */
+export async function delegatedEoa(name) {
+  const impl = IMPLEMENTATIONS[name];
+  const chain = await startChain({ hardfork: 'prague' });
+  try {
+    const { rpc, keys, signers } = chain;
+    const [buyer, provider, relayer] = signers;
+    const [buyerKey, providerKey] = keys;
+    const deploy = async (artifact, ...args) => (await new ContractFactory(artifact.abi, artifact.bytecode, relayer).deploy(...args)).waitForDeployment();
+    const token = await deploy(reference('TestToken'));
+    const delegateArtifact = reference('Test7702Delegate');
+    const delegate = await deploy(delegateArtifact);
+    const built = impl.artifact();
+    const full = await deploy(built, ...impl.constructorArgs(token.target));
+    const auth = await buyerKey.connect(rpc).authorize({ address: delegate.target, nonce: await rpc.getTransactionCount(buyer.address), chainId: 31337n });
+    await send(relayer.sendTransaction({ type: 4, to: buyer.address, authorizationList: [auth], gasLimit: 100000 }));
+    const code = await rpc.getCode(buyer.address);
+    const c = new Contract(full.target, COMMON_ABI, buyer);
+    await send(token.mint(buyer.address, 1000n));
+    await send(token.connect(buyer).approve(full.target, MaxUint256));
+    const orderId = id('interop/7702');
+    const initial = { scopeHash: id('7702/0/scope'), acceptanceHash: id('7702/0/criteria'), totalPrice: 100n, deadline: DEADLINE };
+    await impl.open(full.connect(buyer), orderId, provider, token.target, initial);
+    const B = { address: buyer.address, key: buyerKey };
+    const P = { address: provider.address, key: providerKey };
+    const opts = { initiator: P, signers: [B, P], expiry: 2000090000n, validUntil: 2000095000n, timestamp: BigInt(GENESIS) };
+    const tx = async (fn) => { try { await send(fn()); return 'mined'; } catch { return 'reverted'; } };
+    const run = async (tag, price, signerOpts = {}) => {
+      const p = await prepareAmendment(c, 31337n, orderId, (t) => ({ ...t, scopeHash: id(`${tag}/scope`), totalPrice: price }), { ...opts, signers: [{ ...B, ...signerOpts }, P] });
+      const out = { propose: await tx(() => c.connect(provider).proposeCoordination(p.intent, p.intentSignature, p.payload)) };
+      out.buyerAccepts = await tx(() => c.connect(buyer).acceptCoordination(p.intentHash, p.acceptances[0]));
+      out.providerAccepts = await tx(() => c.connect(provider).acceptCoordination(p.intentHash, p.acceptances[1]));
+      out.status = STATUS[Number((await c.getCoordinationStatus(p.intentHash)).status)];
+      return { p, out };
+    };
+    const first = await run('7702/1', 180n);
+    await send(c.connect(relayer).executeCoordination(first.p.intentHash, first.p.payload, '0x', { gasLimit: 2000000 }));
+    const afterFirst = (await c.getAmendmentState(orderId)).revision.toString();
+    // The account switches its delegate to rejecting; ECDSA by the same key must not be used as a fallback.
+    await send(buyer.sendTransaction({ to: buyer.address, data: delegate.interface.encodeFunctionData('setReject', [true]) }));
+    const whileRejecting = await run('7702/2', 220n);
+    const a = whileRejecting.p.acceptances[0];
+    const { signature, ...message } = a;
+    const rejectedIsBuyersEcdsa = verifyTypedData(domainOf(full.target, 31337n), ACCEPTANCE_TYPES, message, signature) === buyer.address;
+    return { rejectedIsBuyersEcdsa, delegated: code.toLowerCase() === ('0xef0100' + delegate.target.slice(2)).toLowerCase(), first: first.out, afterFirst, whileRejecting: whileRejecting.out };
   } finally {
     await chain.close();
   }

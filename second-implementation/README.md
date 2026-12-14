@@ -14,13 +14,13 @@ knows nothing but the specification.
 | `spec/` | The three pinned inputs: ERC-8448, ERC-8001 and the published vector |
 | `impl/` | The second implementation: Solidity 0.8.30, Foundry, no third-party contract libraries, 176 tests |
 | `impl/SPEC-NOTES.md` | Every place the text had to be interpreted while implementing it |
-| `interop/` | A spec-level client, 24 scenarios run against both implementations, 23 tests |
+| `interop/` | A spec-level client, 27 scenarios run against both implementations, 26 tests |
 | `INTEROP.md` | Results, and what they say about each open point in the spec notes |
 
 ## Result
 
-Across 24 scenarios the two implementations agree on every observation except one: the bytes of `result` when an
-application fails, which the specification leaves undefined. The published vector's real signatures apply through
+Across 27 scenarios the two implementations agree on every observation except one: the bytes of `result` when an
+application fails, which the specification leaves undefined. The gas thresholds they measure differ too, as expected. The published vector's real signatures apply through
 the real entry points of both, on a live local chain. Details are in [INTEROP.md](INTEROP.md).
 
 ## How the second implementation was kept independent
@@ -44,7 +44,7 @@ Requires Foundry 1.7.1 and Node.js 22 or later. From the repository root:
 npm ci --ignore-scripts
 git clone --depth 1 --branch v1.17.0 https://github.com/foundry-rs/forge-std second-implementation/impl/lib/forge-std
 (cd second-implementation/impl && forge build && forge test)   # 176 tests
-npm run test:interop                                           # 21 tests, needs the build above
+npm run test:interop                                           # 26 tests, needs the build above
 ```
 
 The reference implementation is compiled from this repository's own sources at the same commit. `npm run observe:interop`
@@ -54,7 +54,8 @@ writes the raw observations of both implementations to `second-implementation/in
 
 - Local Anvil chain and a disposable token only. Nothing here was deployed or audited.
 - The scenarios cover the specification's test table and the points in the spec notes that can be observed from
-  outside. They do not cover EIP-7702 accounts, gas-limited execution or tokens beyond the one misbehaving case.
+  outside. They cover one EIP-7702 delegate and gas-limited execution with one gas-hungry token, and no tokens beyond
+  these and the one misbehaving case.
 - Order creation, submission and settlement are application-defined by the specification, so each implementation has
   its own; the tests reach them through a small per-implementation adapter and use only the standardized surface after
   that.

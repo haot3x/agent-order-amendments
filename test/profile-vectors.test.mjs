@@ -36,3 +36,24 @@ test('fixed vector: ethers encoder and independent viem ABI/type declarations ag
   }
   assert.notEqual(hashTypedData({...input,domain:{...vd,chainId:1}}),v.expected.intentDigest);
 });
+
+test('chained vector: each step builds on the last, and both signature forms recover the same signer', async()=>{
+  const c = JSON.parse(await readFile(new URL('../vectors/order-amendment-v1-chained.json',import.meta.url),'utf8'));
+  assert.equal(c.steps[0].expected.intentStructHash, v.expected.intentStructHash);
+  const [a, b] = c.steps;
+  assert.deepEqual([b.data.baseRevision, b.data.baseTermsHash, b.data.amendmentNonce], ['1', a.expected.termsHash, '1']);
+  for (const s of c.steps) {
+    assert.equal(hashTerms(s.data.newTerms), s.expected.termsHash);
+    assert.deepEqual(buildPayload(s.data, s.payload.timestamp), s.payload);
+    assert.equal(hashIntent(s.intent), s.expected.intentStructHash);
+    const forms = [[INTENT_TYPES, s.intent, s.intentSignature, s.initiator], ...s.acceptances.map((x) => [ACCEPTANCE_TYPES, x.message, x, x.message.participant])];
+    for (const [types, message, sig, who] of forms) {
+      assert.equal(sig.signature.length, 132); assert.equal(sig.compact.length, 130);
+      assert.equal(verifyTypedData(c.domain, types, message, sig.signature), who);
+      assert.equal(verifyTypedData(c.domain, types, message, sig.compact), who);
+    }
+  }
+  // Both yParity values occur, so the top bit of an ERC-2098 `vs` is exercised.
+  const parities = new Set(c.steps.flatMap((s) => [s.intentSignature, ...s.acceptances].map((x) => x.signature.slice(-2))));
+  assert.deepEqual([...parities].sort(), ['1b', '1c']);
+});
