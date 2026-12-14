@@ -10,10 +10,11 @@ Run on 28 November 2026 with the reference implementation at the repository root
 `executeCoordination`, `cancelCoordination`, `invalidateAmendments` and the status getters. It never sees either
 implementation's own ABI.
 
-[`interop/scenarios.mjs`](interop/scenarios.mjs) runs the same 23 scenarios against each implementation on a fresh
+[`interop/scenarios.mjs`](interop/scenarios.mjs) runs the same 24 scenarios against each implementation on a fresh
 local chain and records what an outside observer sees: whether each transaction was accepted, the decoded events in
-real receipts, the common view, token balances and coordination status. A 24th scenario places each implementation's
-code at the published vector's verifying contract address and submits the vector's published signatures.
+real receipts, the common view, token balances and coordination status. Two more place each implementation's code at
+the published vectors' verifying contract address and submit their published signatures, and a 27th runs on a Prague
+chain with an EIP-7702 delegated buyer.
 
 [`interop/interop.test.mjs`](interop/interop.test.mjs) checks each scenario against the specification on both
 implementations, then compares the two sets of observations field by field.
@@ -50,6 +51,9 @@ settlement differ, as the specification allows.
 | Non-canonical payload | Complete replacement data is not canonical ABI, or its terms hash differs | Never applied |
 | Acceptance expires before the intent | (not in the table) | Reported Expired; execution reverts without consuming |
 | Published vector on a live chain | Test Cases, deterministic vector | Published signatures accepted; revision 1, supplement 80, expected terms hash |
+| Chained vector, 65-byte and ERC-2098 forms | Current total 180 after an applied amendment; submission and signatures section | Two amendments apply in order, supplements 80 and 40; resubmitting an intent or acceptance in the other form reverts |
+| EIP-7702 delegated buyer | Submission and signatures section | Accepted through the delegate's ERC-1271; once the delegate rejects, the key's valid ECDSA signature is refused |
+| Gas limit at the threshold | Caller supplies any gas limit that forwards the application gas | Below it `InsufficientExecutionGas()`; from it on the application gets all its gas |
 
 ## The one difference
 
@@ -70,7 +74,7 @@ natural one, not that the text requires it.
 | A3 | `result` on a failed application | **Differs**, as above. `gasUsed` was not compared |
 | A4 | "revision" in the event and return value | Both use the new revision |
 | A5 | `CoordinationAccepted.acceptanceHash` | Same value from both |
-| A6 | EOA or contract signer dispatch | Not observed; needs an EIP-7702 account |
+| A6 | EOA or contract signer dispatch | Both select by code: a 7702-delegated EOA goes through ERC-1271 only; see below |
 | A7 | Token call on a zero supplement | Neither calls the token |
 | A8 | How the supplement is collected | Both pull from the buyer's allowance to the coordinator |
 | A9 | Status when an acceptance expired before the intent | Both report Expired and revert execution without consuming |
@@ -105,6 +109,42 @@ the coordinator, visible before signing, rather than of the relayer's gas limit.
 `getExecutionDeadline(bytes32)` answers Revinand's question in the thread: it returns the first timestamp at which
 execution reverts as expired, the earlier of the intent's expiry and the earliest recorded acceptance expiry, or zero for
 an unknown intent. Both implementations agree on it before any acceptance, after one and when Ready.
+
+### At the threshold
+
+KBryan also asked for a test at the threshold gas limit, since `call{gas: G}` quietly forwards less than `G` when too
+little is left. The scenario "the gas limit at the threshold" tunes the token's burn rounds to the largest number that
+still applies with ample gas, so the application fits within one round of `G`. It finds the smallest limit that gets
+past the pre-check, then simulates every limit from 50 below it to 300 above it and in steps of 25,000 up to 3,000,000.
+Below the threshold every call reverts with `InsufficientExecutionGas()`; from it on every call applies. With one more
+burn round every limit that runs fails and none applies
+([output](../evidence/2026-12-14-threshold-chained-7702.json)).
+
+| Implementation | Burn rounds that fit | Smallest limit that runs |
+| --- | --- | --- |
+| reference | 2,974 | 582,425 |
+| second | 2,948 | 586,887 |
+
+The threshold lies above `G` by the 1/64 EIP-150 keeps back and the pre-check's margin for the call itself. An access
+list or a warm token changes the gas an attempt uses, not whether the application gets `G`, so the claim tested is that
+no limit makes an application fail that would otherwise apply, rather than that every limit gives the same receipt.
+
+### Chained amendments and signature forms
+
+[`vectors/order-amendment-v1-chained.json`](../vectors/order-amendment-v1-chained.json) holds two amendments on one
+order: the published one, 100 to 180, and one built on its result, 180 to 220, initiated by the provider. Every
+signature is given in its 65-byte form and its 64-byte ERC-2098 form, and both `yParity` values occur. Replayed at the
+vector's verifying contract, both implementations accept the first intent in compact form and refuse it when proposed
+again in either form, refuse an acceptance submitted again in the other form, fail a simulated execution of the second
+amendment before the first applies, apply the two in order, and refuse to execute the first again. The intent hash and
+acceptance record do not depend on the signature's encoding, so neither does replay protection.
+
+### EIP-7702 delegated buyer
+
+On a Prague chain the buyer's EOA delegates to a small contract that answers ERC-1271 for its own key. Its 65-byte
+acceptance goes through and the amendment applies. The account then switches its delegate to rejecting. A new
+acceptance from the same key, which recovers to the buyer under ECDSA, is refused by both implementations: the signer has
+code, so only ERC-1271 is consulted.
 
 The work-record vectors' transactions now carry fixed gas limits and fees, so their hashes no longer move when a contract
 change shifts a gas estimate; the `gasUsed` field of `CoordinationExecuted` still does, as the profile leaves it

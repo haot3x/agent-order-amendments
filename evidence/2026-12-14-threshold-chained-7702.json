@@ -1,0 +1,172 @@
+{
+  "reference": {
+    "the gas limit at the threshold": {
+      "tight": {
+        "below": [
+          "insufficient"
+        ],
+        "from": [
+          "applied"
+        ]
+      },
+      "overByOne": {
+        "below": [
+          "insufficient"
+        ],
+        "from": [
+          "failed"
+        ]
+      },
+      "measured": {
+        "rounds": "2974",
+        "threshold": "582425",
+        "thresholdOverByOne": "582425"
+      }
+    },
+    "chained vector with ERC-2098 forms": {
+      "proposeCompact": "mined",
+      "proposeAgainFull": "reverted",
+      "proposeAgainCompact": "reverted",
+      "accept0Compact": "mined",
+      "accept0AgainFull": "reverted",
+      "accept1Full": "mined",
+      "accept1AgainCompact": "reverted",
+      "second": {
+        "propose": "mined",
+        "accept0": "mined",
+        "accept1": "mined"
+      },
+      "secondSimulatedFirst": false,
+      "exec1": {
+        "success": true,
+        "revision": "1",
+        "supplement": "80",
+        "newTermsHash": true
+      },
+      "exec1Again": "reverted",
+      "exec2": {
+        "success": true,
+        "revision": "2",
+        "supplement": "40",
+        "newTermsHash": true
+      },
+      "after": {
+        "buyer": "0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf",
+        "provider": "0x2B5AD5c4795c026514f8317c7a215E218DcCD6cF",
+        "revision": "2",
+        "termsHash": "0x35a4c65b53d661912e4e65a3b42bc5e1c0c6aee2fe25a7b3b5fba1c0672df455",
+        "amendmentNonce": "2",
+        "terms": {
+          "scopeHash": "0x1b8240994730944bc3f50821d7393c4a15a5a6ce79b57585f0ec9c33a9e67a8f",
+          "acceptanceHash": "0x14b9e04d2d92ecb630df3051053519877f76ddcab1e57b853c0a650b2b264e0e",
+          "totalPrice": "220",
+          "deadline": "2000020000"
+        },
+        "eligible": true
+      },
+      "afterMatchesSecond": true
+    },
+    "EIP-7702 delegated buyer": {
+      "rejectedIsBuyersEcdsa": true,
+      "delegated": true,
+      "first": {
+        "propose": "mined",
+        "buyerAccepts": "mined",
+        "providerAccepts": "mined",
+        "status": "Ready"
+      },
+      "afterFirst": "1",
+      "whileRejecting": {
+        "propose": "mined",
+        "buyerAccepts": "reverted",
+        "providerAccepts": "mined",
+        "status": "Proposed"
+      }
+    }
+  },
+  "second": {
+    "the gas limit at the threshold": {
+      "tight": {
+        "below": [
+          "insufficient"
+        ],
+        "from": [
+          "applied"
+        ]
+      },
+      "overByOne": {
+        "below": [
+          "insufficient"
+        ],
+        "from": [
+          "failed"
+        ]
+      },
+      "measured": {
+        "rounds": "2948",
+        "threshold": "586887",
+        "thresholdOverByOne": "586887"
+      }
+    },
+    "chained vector with ERC-2098 forms": {
+      "proposeCompact": "mined",
+      "proposeAgainFull": "reverted",
+      "proposeAgainCompact": "reverted",
+      "accept0Compact": "mined",
+      "accept0AgainFull": "reverted",
+      "accept1Full": "mined",
+      "accept1AgainCompact": "reverted",
+      "second": {
+        "propose": "mined",
+        "accept0": "mined",
+        "accept1": "mined"
+      },
+      "secondSimulatedFirst": false,
+      "exec1": {
+        "success": true,
+        "revision": "1",
+        "supplement": "80",
+        "newTermsHash": true
+      },
+      "exec1Again": "reverted",
+      "exec2": {
+        "success": true,
+        "revision": "2",
+        "supplement": "40",
+        "newTermsHash": true
+      },
+      "after": {
+        "buyer": "0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf",
+        "provider": "0x2B5AD5c4795c026514f8317c7a215E218DcCD6cF",
+        "revision": "2",
+        "termsHash": "0x35a4c65b53d661912e4e65a3b42bc5e1c0c6aee2fe25a7b3b5fba1c0672df455",
+        "amendmentNonce": "2",
+        "terms": {
+          "scopeHash": "0x1b8240994730944bc3f50821d7393c4a15a5a6ce79b57585f0ec9c33a9e67a8f",
+          "acceptanceHash": "0x14b9e04d2d92ecb630df3051053519877f76ddcab1e57b853c0a650b2b264e0e",
+          "totalPrice": "220",
+          "deadline": "2000020000"
+        },
+        "eligible": true
+      },
+      "afterMatchesSecond": true
+    },
+    "EIP-7702 delegated buyer": {
+      "rejectedIsBuyersEcdsa": true,
+      "delegated": true,
+      "first": {
+        "propose": "mined",
+        "buyerAccepts": "mined",
+        "providerAccepts": "mined",
+        "status": "Ready"
+      },
+      "afterFirst": "1",
+      "whileRejecting": {
+        "propose": "mined",
+        "buyerAccepts": "reverted",
+        "providerAccepts": "mined",
+        "status": "Proposed"
+      }
+    }
+  }
+}

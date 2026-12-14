@@ -2,7 +2,7 @@
 // against the specification on both, and then the two sets of observations are compared with each other.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { observe, replayVector } from './scenarios.mjs';
+import { delegatedEoa, observe, replayChainedVector, replayVector } from './scenarios.mjs';
 
 const NAMES = ['reference', 'second'];
 const seen = {};
@@ -10,6 +10,8 @@ before(async () => {
   for (const name of NAMES) {
     seen[name] = (await observe(name)).scenarios;
     seen[name]['published vector on a live chain'] = await replayVector(name);
+    seen[name]['chained vector with ERC-2098 forms'] = await replayChainedVector(name);
+    seen[name]['EIP-7702 delegated buyer'] = await delegatedEoa(name);
   }
 });
 const both = (title, check) => test(title, () => { for (const name of NAMES) check(seen[name], name); });
@@ -166,6 +168,37 @@ both('the execution deadline is the earlier of the intent expiry and the earlies
   assert.deepEqual(s['execution deadline view'], { unknown: '0', proposed: '2000090000', afterBuyer: '2000080000', ready: '2000080000', status: 'Ready' }, name);
 });
 
+both('at the smallest gas limit that runs, the application still gets all its gas', (s, name) => {
+  const o = s['the gas limit at the threshold'];
+  // Tuned to need all but one burn round of the application gas: below the threshold the pre-check reverts, and from
+  // it on every limit applies, so the call never quietly receives less.
+  assert.deepEqual(o.tight, { below: ['insufficient'], from: ['applied'] }, name);
+  // One round more: every limit that runs fails; none applies.
+  assert.deepEqual(o.overByOne, { below: ['insufficient'], from: ['failed'] }, name);
+});
+
+both('chained amendments replay from the vector; replay protection holds for either signature form', (s, name) => {
+  const o = s['chained vector with ERC-2098 forms'];
+  assert.deepEqual([o.proposeCompact, o.proposeAgainFull, o.proposeAgainCompact], ['mined', 'reverted', 'reverted'], name);
+  assert.deepEqual([o.accept0Compact, o.accept0AgainFull, o.accept1Full, o.accept1AgainCompact], ['mined', 'reverted', 'mined', 'reverted'], name);
+  assert.deepEqual(o.second, { propose: 'mined', accept0: 'mined', accept1: 'mined' }, name);
+  assert.equal(o.secondSimulatedFirst, false, name);
+  assert.deepEqual(o.exec1, { success: true, revision: '1', supplement: '80', newTermsHash: true }, name);
+  assert.equal(o.exec1Again, 'reverted', name);
+  assert.deepEqual(o.exec2, { success: true, revision: '2', supplement: '40', newTermsHash: true }, name);
+  assert.deepEqual([o.after.revision, o.after.amendmentNonce, o.after.terms.totalPrice, o.afterMatchesSecond], ['2', '2', '220', true], name);
+});
+
+both('an EIP-7702 delegated buyer is validated through ERC-1271 only', (s, name) => {
+  const o = s['EIP-7702 delegated buyer'];
+  assert.equal(o.delegated, true, name);
+  assert.deepEqual(o.first, { propose: 'mined', buyerAccepts: 'mined', providerAccepts: 'mined', status: 'Ready' }, name);
+  assert.equal(o.afterFirst, '1', name);
+  // The delegate now rejects. The buyer's ECDSA signature is valid for the key, yet it is not accepted.
+  assert.equal(o.rejectedIsBuyersEcdsa, true, name);
+  assert.deepEqual(o.whileRejecting, { propose: 'mined', buyerAccepts: 'reverted', providerAccepts: 'mined', status: 'Proposed' }, name);
+});
+
 // What differs between the two, as paths into the observations.
 function differences(a, b, path = '') {
   if (a && b && typeof a === 'object' && typeof b === 'object') {
@@ -174,9 +207,9 @@ function differences(a, b, path = '') {
   return a === b ? [] : [path];
 }
 
-test('the two implementations agree on everything observed except the bytes of a failed result', () => {
+test('the two implementations agree on everything observed except the bytes of a failed result and measured gas', () => {
   const diff = differences(seen.reference, seen.second);
   assert.ok(diff.length > 0, 'the failed result bytes are expected to differ');
-  for (const path of diff) assert.match(path, /\/failureResultBytes$/, path);
-  assert.equal(Object.keys(seen.reference).length, 24);
+  for (const path of diff) assert.match(path, /\/failureResultBytes$|\/measured\//, path);
+  assert.equal(Object.keys(seen.reference).length, 27);
 });
