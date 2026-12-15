@@ -166,7 +166,11 @@ master, with only that erratum applied, agree on three: it executes at the expir
 after an acceptance lapses, and refuses a third party's cleanup of an expired intent
 ([negative control](../evidence/2026-12-11-erc8001-core-master-control.txt)).
 
-To reproduce, build `assets/erc-8001/contracts/AgentCoordination.sol` from that branch with `DOMAIN_NAME = "ERC-8001"`
+On 13 December KBryan moved the domain-name fix into #2357 itself and kept code-based signature selection in #2258,
+so a delegated EOA goes through ERC-1271 there as it does here. Rerun on 15 December against #2357 at `336a821`,
+unpatched, all seven agree ([output](../evidence/2026-12-15-erc8001-core-2357-336a8214.txt)).
+
+To reproduce, build `assets/erc-8001/contracts/AgentCoordination.sol` from that branch (at `336a821` as is, or at `2f3288c` with `DOMAIN_NAME = "ERC-8001"`)
 and pass the Foundry artifact as `ERC8001_ARTIFACT`:
 
 ```sh
