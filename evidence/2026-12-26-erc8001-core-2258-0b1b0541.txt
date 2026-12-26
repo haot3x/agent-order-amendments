@@ -1,0 +1,34 @@
+# npm run core:erc8001 against KBryan/ERCs 0b1b0541 (ethereum/ERCs#2258), unpatched, 2026-12-26
+same  intentHash
+      reference {"matches":true}
+      second    {"matches":true}
+      erc8001   {"matches":true}
+same  executeAtExpiry
+      reference {"propose":["ok","ok"],"accept":["ok","ok","ok","ok"],"oneBefore":"ok","statusB":"Executed","atExpiry":"revert","statusAfter":"Expired"}
+      second    {"propose":["ok","ok"],"accept":["ok","ok","ok","ok"],"oneBefore":"ok","statusB":"Executed","atExpiry":"revert","statusAfter":"Expired"}
+      erc8001   {"propose":["ok","ok"],"accept":["ok","ok","ok","ok"],"oneBefore":"ok","statusB":"Executed","atExpiry":"revert","statusAfter":"Expired"}
+same  lapsedAcceptance
+      reference {"propose":"ok","accept":["ok","ok"],"ready":"Ready","before":"Ready","atCutoff":"Expired","execute":"revert"}
+      second    {"propose":"ok","accept":["ok","ok"],"ready":"Ready","before":"Ready","atCutoff":"Expired","execute":"revert"}
+      erc8001   {"propose":"ok","accept":["ok","ok"],"ready":"Ready","before":"Ready","atCutoff":"Expired","execute":"revert"}
+same  proposedLapsed
+      reference {"propose":"ok","first":"ok","status":"Proposed","second":"ok","after":"Expired"}
+      second    {"propose":"ok","first":"ok","status":"Proposed","second":"ok","after":"Expired"}
+      erc8001   {"propose":"ok","first":"ok","status":"Proposed","second":"ok","after":"Expired"}
+same  acceptAtOwnExpiry
+      reference {"propose":"ok","accept":"revert"}
+      second    {"propose":"ok","accept":"revert"}
+      erc8001   {"propose":"ok","accept":"revert"}
+same  cancel
+      reference {"propose":["ok","ok"],"byOtherBefore":"revert","byProposerBefore":"ok","statusA":"Cancelled","byOtherAfter":"ok","statusB":"Cancelled","again":"revert"}
+      second    {"propose":["ok","ok"],"byOtherBefore":"revert","byProposerBefore":"ok","statusA":"Cancelled","byOtherAfter":"ok","statusB":"Cancelled","again":"revert"}
+      erc8001   {"propose":["ok","ok"],"byOtherBefore":"revert","byProposerBefore":"ok","statusA":"Cancelled","byOtherAfter":"ok","statusB":"Cancelled","again":"revert"}
+same  compactAndOnce
+      reference {"propose":"ok","compactAccept":"ok","accept":"ok","execute":"ok","status":"Executed","again":"revert"}
+      second    {"propose":"ok","compactAccept":"ok","accept":"ok","execute":"ok","status":"Executed","again":"revert"}
+      erc8001   {"propose":"ok","compactAccept":"ok","accept":"ok","execute":"ok","status":"Executed","again":"revert"}
+same  acceptCaller
+      reference {"propose":"ok","byOutsider":"revert","buyersByProvider":"ok","providersByBuyer":"ok","status":"Ready"}
+      second    {"propose":"ok","byOutsider":"revert","buyersByProvider":"ok","providersByBuyer":"ok","status":"Ready"}
+      erc8001   {"propose":"ok","byOutsider":"revert","buyersByProvider":"ok","providersByBuyer":"ok","status":"Ready"}
+8/8 Core scenarios agree

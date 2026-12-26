@@ -155,9 +155,11 @@ implementation-defined.
 [`interop/core8001.mjs`](interop/core8001.mjs) runs the Core rules this profile relies on against three contracts:
 the two implementations here and the ERC-8001 reference implementation. It compares only whether each transaction was
 accepted and the status `getCoordinationStatus` then reports, since the ERC-8001 reference executes by echoing the
-payload. The seven scenarios are `getIntentHash`, execution at and one second before the intent's expiry, a Ready intent
+payload. The eight scenarios are `getIntentHash`, execution at and one second before the intent's expiry, a Ready intent
 whose earliest acceptance lapses, a Proposed intent with a lapsed acceptance, acceptance at its own expiry, cancellation
-before and after expiry, and a 64-byte ERC-2098 acceptance with a single execution.
+before and after expiry, a 64-byte ERC-2098 acceptance with a single execution, and who may submit an acceptance (a
+listed participant, including for another participant; not an outsider). The last was added on 26 December; the runs
+before that date cover the first seven.
 
 Run on 11 December 2026 against the reference from ethereum/ERCs#2357 (commit `2f3288c` of KBryan/ERCs), with the
 domain-name erratum from ethereum/ERCs#2258 applied, all seven agree
@@ -170,7 +172,13 @@ On 13 December KBryan moved the domain-name fix into #2357 itself and kept code-
 so a delegated EOA goes through ERC-1271 there as it does here. Rerun on 15 December against #2357 at `336a821`,
 unpatched, all seven agree ([output](../evidence/2026-12-15-erc8001-core-2357-336a8214.txt)).
 
-To reproduce, build `assets/erc-8001/contracts/AgentCoordination.sol` from that branch (at `336a821` as is, or at `2f3288c` with `DOMAIN_NAME = "ERC-8001"`)
+On 23 December KBryan closed #2357 in favour of #2258, which now carries all of it and also checks that the caller of
+`acceptCoordination` is a listed participant. Rerun on 26 December against #2258 at `0b1b054`, unpatched, all eight
+agree ([output](../evidence/2026-12-26-erc8001-core-2258-0b1b0541.txt)). Against #2357 at `336a821` the caller
+scenario differs: an outsider's submission of the buyer's acceptance is accepted, so the provider's later submission of
+it reverts as a duplicate ([negative control](../evidence/2026-12-26-erc8001-core-2357-336a8214-control.txt)).
+
+To reproduce, build `assets/erc-8001/contracts/AgentCoordination.sol` from KBryan/ERCs at `0b1b054` (#2258) as is
 and pass the Foundry artifact as `ERC8001_ARTIFACT`:
 
 ```sh
