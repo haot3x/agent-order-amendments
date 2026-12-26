@@ -118,6 +118,15 @@ export async function runCore(name) {
       out.compactAndOnce.execute = await execute(p); out.compactAndOnce.status = await status(p.intentHash);
       out.compactAndOnce.again = await execute(p);
     }
+    { // Only a listed participant may submit an acceptance, and it may submit another participant's.
+      const t = await now();
+      const p = await prepare({ expiry: t + 1000n });
+      const by = (who, i) => attempt(() => send(c.connect(who).acceptCoordination(p.intentHash, p.acceptances[i])));
+      out.acceptCaller = { propose: await propose(p), byOutsider: await by(relayer, 0) };
+      out.acceptCaller.buyersByProvider = await by(provider, 0);
+      out.acceptCaller.providersByBuyer = await by(buyer, 1);
+      out.acceptCaller.status = await status(p.intentHash);
+    }
     return out;
   } finally { await chain.close(); }
 }
